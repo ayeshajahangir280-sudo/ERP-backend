@@ -143,6 +143,31 @@ class TransferListTests(TestCase):
         self.assertEqual(get_available_stock(self.raw_material, self.assigned), Decimal("9.000"))
         self.assertEqual(get_available_stock(self.raw_material, self.other), Decimal("11.000"))
 
+    def test_material_transfer_delete_reverses_received_stock_movements(self):
+        self.authenticate(self.admin)
+        StockTransaction.objects.create(
+            transaction_number="TL-RM-DELETE-OPEN", transaction_date=timezone.now(),
+            transaction_type="OPENING_STOCK", reference_type="OpeningStock",
+            reference_id=self.raw_material.id, raw_material=self.raw_material,
+            destination_location=self.assigned, quantity_in=20, unit=self.unit,
+            unit_cost=2, total_value=40, created_by=self.admin,
+        )
+        created = self.client.post(
+            "/api/material-transfers/",
+            {
+                "transfer_date": timezone.localdate(),
+                "source_location": self.assigned.id,
+                "destination_location": self.other.id,
+                "items": [{"raw_material": self.raw_material.id, "quantity": 5, "unit": self.unit.id}],
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        response = self.client.delete(f"/api/material-transfers/{created.data['id']}/")
+        self.assertEqual(response.status_code, 204, response.data)
+        self.assertEqual(get_available_stock(self.raw_material, self.assigned), Decimal("20.000"))
+        self.assertEqual(get_available_stock(self.raw_material, self.other), Decimal("0.000"))
+
     def test_material_transfer_dispatch_refreshes_stale_source_balance(self):
         self.authenticate(self.admin)
         StockTransaction.objects.create(

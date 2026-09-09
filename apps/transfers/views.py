@@ -16,6 +16,10 @@ class BaseTransferViewSet(AuditedModelViewSet):
   if user.role=="ADMINISTRATOR" or user.can_access_all_locations or not user.assigned_location_id:return queryset
   return queryset.filter(Q(source_location=user.assigned_location)|Q(destination_location=user.assigned_location))
  def perform_create(self,serializer):serializer.save(transfer_number=generated_number("TRF"),created_by=self.request.user,updated_by=self.request.user)
+ def perform_destroy(self,instance):
+  if instance.status!="CANCELLED":
+   cancel_transfer(instance,self.request.user,"Transfer deleted")
+  instance.delete()
  @action(detail=True,methods=["post"])
  def submit(self,request,pk=None):return Response(self.get_serializer(_transition(self.get_object(),{"DRAFT"},"SUBMITTED",request.user)).data)
  @action(detail=True,methods=["post"])
