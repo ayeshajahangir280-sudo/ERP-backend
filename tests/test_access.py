@@ -12,6 +12,11 @@ class AccessTests(TestCase):
   self.client=APIClient();self.client.force_authenticate(self.user)
  def test_assigned_module_allowed(self):self.assertEqual(self.client.get("/api/sales-invoices/").status_code,200)
  def test_unassigned_module_denied(self):self.assertEqual(self.client.get("/api/purchases/").status_code,403)
+ def test_view_only_role_can_read_but_cannot_write(self):
+  viewer=User.objects.create_user("viewer@test.local","password123",full_name="Viewer",employee_code="VIEWER",role="VIEW_ONLY",allowed_modules=["sales"])
+  client=APIClient();client.force_authenticate(viewer)
+  self.assertEqual(client.get("/api/sales-invoices/").status_code,200)
+  self.assertEqual(client.post("/api/sales-invoices/",{},format="json").status_code,403)
  def test_me_exposes_assignments(self):
   data=self.client.get("/api/auth/me/").json()["data"];self.assertEqual(data["allowed_modules"],["sales"]);self.assertEqual(data["assigned_location"],str(self.shop1.id))
 
@@ -21,6 +26,9 @@ class AccessTests(TestCase):
   user=serializer.save()
   self.assertIn("sales",user.allowed_modules)
   self.assertIn("dashboard",user.allowed_modules)
+  viewer=User.objects.create_user("viewer-default@test.local","password123",full_name="Viewer Default",employee_code="VIEWDEFAULT",role="VIEW_ONLY")
+  self.assertIn("sales",viewer.allowed_modules)
+  self.assertNotIn("users",viewer.allowed_modules)
 
  def test_login_accepts_employee_code_username(self):
   user=User.objects.create_user("worker@test.local","password123",full_name="Worker",employee_code="WORKER1",role="SALES",allowed_modules=["sales"])

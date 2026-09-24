@@ -10,6 +10,7 @@ ROLE_MODULES={
  "ACCOUNTS":["dashboard","purchasing","suppliers","supplier_payments","customers","customer_payments","reports"],
  "MANAGER":[x[0] for x in User.MODULES if x[0] not in ("users","settings")],
  "ADMINISTRATOR":[x[0] for x in User.MODULES],
+ "VIEW_ONLY":[x[0] for x in User.MODULES if x[0] not in ("users","settings")],
 }
 
 def default_modules_for_role(role):
