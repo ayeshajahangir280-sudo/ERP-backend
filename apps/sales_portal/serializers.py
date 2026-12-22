@@ -21,6 +21,9 @@ class AllocationSerializer(serializers.ModelSerializer):
         end = attrs.get("range_end", inst.range_end if inst else None)
         if start is None or end is None or start < 1 or end < start:
             raise serializers.ValidationError("Enter a valid range (start must be 1 or more and not above the end).")
+        branch = attrs.get("branch")
+        if branch and branch.location_type not in ("SHOP", "DELIVERY_VAN", "FINISHED_GOODS_WAREHOUSE"):
+            raise serializers.ValidationError({"branch": "Choose a shop, van or finished-goods location that can sell."})
         if inst:
             # An existing range may only be extended, never shrunk or moved.
             if start != inst.range_start or end < inst.range_end:

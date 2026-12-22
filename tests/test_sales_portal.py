@@ -51,6 +51,10 @@ class SalesPortalTests(TestCase):
         self.assertEqual(self.allocate(self.s2, 1501, 1510).status_code, 400)  # overlap
         self.assertEqual(self.allocate(self.s2, 1503, 1510).status_code, 201)
         self.assertEqual(self.allocate(self.acc, 2000, 2010).status_code, 400)  # not a sales user
+        rm = Location.objects.create(code="RMW", name="RM", location_type="RAW_MATERIAL_WAREHOUSE")
+        r = self.ca.post("/api/sales-portal/allocations/", {"salesperson": str(self.s2.pk), "branch": str(rm.pk),
+                         "range_start": 3000, "range_end": 3005}, format="json")
+        self.assertEqual(r.status_code, 400)  # branch must be able to sell
         self.assertEqual(self.cacc.post("/api/sales-portal/allocations/", {}, format="json").status_code, 403)
         a = self.ca.get("/api/sales-portal/allocations/").json()["results"][0]
         self.assertEqual(self.ca.patch(f"/api/sales-portal/allocations/{a['id']}/", {"range_end": 1501}, format="json").status_code, 400)
