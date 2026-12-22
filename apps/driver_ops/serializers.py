@@ -1,0 +1,42 @@
+from rest_framework import serializers
+from .models import DriverSale, Expense, Supermarket
+
+
+class _DriverNameMixin(serializers.ModelSerializer):
+    driver_name = serializers.CharField(source="driver.full_name", read_only=True, default="")
+
+
+class SupermarketSerializer(_DriverNameMixin):
+    class Meta:
+        model = Supermarket
+        fields = ("id", "driver", "driver_name", "name", "purchaser_name", "purchaser_phone",
+                  "closing_deal", "closing_rate", "notes", "created_at")
+        read_only_fields = ("id", "driver", "created_at")
+
+
+class DriverSaleSerializer(_DriverNameMixin):
+    supermarket_name = serializers.CharField(source="supermarket.name", read_only=True, default="")
+
+    class Meta:
+        model = DriverSale
+        fields = ("id", "driver", "driver_name", "sale_date", "invoice_number", "supermarket",
+                  "supermarket_name", "customer_name", "payment_type", "amount", "notes", "created_at")
+        read_only_fields = ("id", "driver", "created_at")
+
+    def validate_amount(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("Amount must be greater than zero.")
+        return value
+
+
+class ExpenseSerializer(_DriverNameMixin):
+    class Meta:
+        model = Expense
+        fields = ("id", "expense_date", "category", "amount", "description", "driver", "driver_name",
+                  "notes", "created_at")
+        read_only_fields = ("id", "created_at")
+
+    def validate_amount(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("Amount must be greater than zero.")
+        return value

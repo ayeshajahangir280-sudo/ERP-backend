@@ -6,9 +6,10 @@ ROLE_MODULES={
  "PURCHASE":["dashboard","purchasing","suppliers","supplier_payments","raw_materials","reports"],
  "PRODUCTION":["dashboard","material_transfers","recipes","production","wastage","finished_goods","reports"],
  "WAREHOUSE":["dashboard","raw_materials","inventory","stock_adjustments","material_transfers","finished_goods","stock_transfers","reports"],
- "SALES":["dashboard","stock_transfers","sales","customers","customer_payments","sales_returns","reports"],
- "ACCOUNTS":["dashboard","purchasing","suppliers","supplier_payments","customers","customer_payments","reports"],
- "MANAGER":[x[0] for x in User.MODULES if x[0] not in ("users","settings")],
+ "SALES":["dashboard","stock_transfers","sales_portal","sales","customers","customer_payments","sales_returns","reports"],
+ "ACCOUNTS":["dashboard","purchasing","suppliers","supplier_payments","customers","customer_payments","expenses","sales_submissions","reports"],
+ "DRIVER":["driver_panel"],
+ "MANAGER":[x[0] for x in User.MODULES if x[0] not in ("users","settings","invoice_allocations")],
  "ADMINISTRATOR":[x[0] for x in User.MODULES],
  "VIEW_ONLY":[x[0] for x in User.MODULES if x[0] not in ("users","settings")],
 }
