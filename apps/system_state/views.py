@@ -16,6 +16,8 @@ from apps.purchasing.models import PurchaseInvoice,PurchaseInvoiceItem,SupplierL
 from apps.recipes.models import Recipe,RecipeItem
 from apps.reports.models import ReportExportJob
 from apps.sales.models import CustomerLedger,SalesInvoice,SalesInvoiceItem,SalesReturn,SalesReturnItem
+from apps.driver_ops.models import DriverSale,Expense,Supermarket
+from apps.sales_portal.models import InvoiceAllocation,InvoiceSubmission
 from apps.transfers.models import FinishedGoodsTransfer,FinishedGoodsTransferItem,MaterialTransfer,MaterialTransferItem
 
 from .models import ERPState
@@ -101,6 +103,12 @@ class ClearBusinessDataView(APIView):
     @extend_schema(operation_id="business_data_clear",responses=OpenApiTypes.OBJECT)
     def post(self,request):
         counts={}
+        # Uploaded invoice files live on disk, outside the database: remove them with their rows.
+        for submission in InvoiceSubmission.objects.exclude(file=""):
+            submission.file.delete(save=False)
+        # Driver / sales-portal rows reference customers, locations and sales invoices, so go first.
+        for model in (InvoiceSubmission,InvoiceAllocation,DriverSale,Supermarket,Expense):
+            delete_model(model,counts)
         for model in (
             CustomerPaymentAllocation,
             SupplierPaymentAllocation,

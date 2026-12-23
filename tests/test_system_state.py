@@ -80,3 +80,28 @@ class ERPStateTests(TestCase):
         location=Location.objects.create(code="WH",name="Warehouse",location_type="RAW_MATERIAL_WAREHOUSE")
         material=RawMaterial.objects.create(material_code="FLOUR",name="Flour",category=category,base_unit=unit,purchase_unit=unit,consumption_unit=unit)
         self.assertEqual(material.material_code,"FLOUR")
+
+
+class ClearBusinessDataNewModulesTests(TestCase):
+    def test_clear_removes_driver_and_sales_portal_data_without_errors(self):
+        from rest_framework.test import APIClient
+        from apps.accounts.models import User
+        from apps.driver_ops.models import DriverSale, Expense, Supermarket
+        from apps.locations.models import Location
+        from apps.master_data.models import Customer
+        from apps.sales_portal.models import InvoiceAllocation, InvoiceSubmission
+        admin = User.objects.create_user("clr@t.local", "pw123456", full_name="A", employee_code="CLR", role="ADMINISTRATOR")
+        driver = User.objects.create_user("d@t.local", "pw123456", full_name="D", employee_code="CLRD", role="DRIVER")
+        loc = Location.objects.create(code="L1", name="Shop", location_type="SHOP")
+        cust = Customer.objects.create(customer_code="C1", name="C")
+        alloc = InvoiceAllocation.objects.create(salesperson=driver, branch=loc, range_start=1, range_end=5)
+        InvoiceSubmission.objects.create(number=1, allocation=alloc, salesperson=driver, customer=cust, amount=5)
+        sm = Supermarket.objects.create(driver=driver, name="S")
+        DriverSale.objects.create(driver=driver, sale_date="2026-12-22", payment_type="CASH", amount=5, supermarket=sm)
+        Expense.objects.create(expense_date="2026-12-22", category="PETROL", amount=5, driver=driver)
+        c = APIClient(); c.force_authenticate(admin)
+        r = c.post("/api/system/clear-business-data/")
+        self.assertEqual(r.status_code, 200, r.content)
+        for m in (InvoiceSubmission, InvoiceAllocation, DriverSale, Supermarket, Expense, Customer, Location):
+            self.assertEqual(m.objects.count(), 0, m)
+        self.assertTrue(User.objects.filter(pk=admin.pk).exists())
