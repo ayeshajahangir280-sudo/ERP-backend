@@ -111,6 +111,27 @@ class SalesPortalTests(TestCase):
         self.assertEqual(self.ca.post(f"/api/sales-portal/submissions/{mine['id']}/mark-processed/", {}, format="json").status_code, 200)
         self.assertEqual(self.ca.post(f"/api/sales-portal/submissions/{mine['id']}/mark-processed/", {}, format="json").status_code, 400)
 
+    def test_admin_can_override_wrong_amount(self):
+        self.allocate(self.s1, 1, 5)
+        sid = self.submit(amount="100.00").json()["data"]["id"]
+        url = f"/api/sales-portal/submissions/{sid}/override-amount/"
+        self.assertEqual(self.cacc.post(url, {"amount": "105", "reason": "typo"}, format="json").status_code, 403)
+        self.assertEqual(self.c1.post(url, {"amount": "105", "reason": "typo"}, format="json").status_code, 403)
+        self.assertEqual(self.ca.post(url, {"amount": "105"}, format="json").status_code, 400)  # reason required
+        self.assertEqual(self.ca.post(url, {"amount": "100", "reason": "same"}, format="json").status_code, 400)
+        r = self.ca.post(url, {"amount": "105", "reason": "typo on invoice"}, format="json")
+        self.assertEqual(r.status_code, 200)
+        d = r.json()["data"]
+        self.assertEqual((d["amount"], d["original_amount"]), ("105.00", "100.00"))
+        self.ca.post(url, {"amount": "110", "reason": "again"}, format="json")
+        self.assertEqual(self.ca.get(f"/api/sales-portal/submissions/{sid}/").json()["original_amount"], "100.00")
+        inv = SalesInvoice.objects.create(invoice_number="SI-9", customer=self.cust, invoice_date="2026-12-22",
+                                          sales_location=self.branch, status="POSTED", grand_total=Decimal("110.00"))
+        link = self.cacc.post(f"/api/sales-portal/submissions/{sid}/link-invoice/", {"sales_invoice": str(inv.pk)}, format="json")
+        self.assertEqual(link.status_code, 200)  # the corrected amount now matches the invoice
+        self.assertEqual(self.ca.post(url, {"amount": "1", "reason": "x"}, format="json").status_code, 400)  # processed: locked
+        self.assertTrue(AuditLog.objects.filter(action="Override amount").exists())
+
     def test_link_invoice_checks(self):
         self.allocate(self.s1, 1, 5)
         sid = self.submit(amount="105.00").json()["data"]["id"]

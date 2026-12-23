@@ -282,6 +282,31 @@ class SubmissionViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewse
             audit(request.user, "Process", sub, f"Invoice {sub.number} processed as {invoice.invoice_number}", sales_invoice=invoice.invoice_number)
         return Response({"success": True, "data": self.get_serializer(sub).data})
 
+    @action(detail=True, methods=["post"], url_path="override-amount")
+    def override_amount(self, request, pk=None):
+        """Administrator-only: correct a wrong submitted amount. The original is kept and the change audited."""
+        if request.user.role != "ADMINISTRATOR":
+            raise PermissionDenied("Only an administrator can override the invoice amount.")
+        amount = parse_amount(request.data.get("amount"))
+        reason = str(request.data.get("reason", "")).strip()
+        if not reason:
+            raise ValidationError({"reason": "A reason is required to override the amount."})
+        with transaction.atomic():
+            sub = self._locked(pk)
+            if sub.status not in ("PENDING", "IN_REVIEW", "REJECTED"):
+                raise ValidationError("The amount can only be corrected before the submission is processed.")
+            if amount == sub.amount:
+                raise ValidationError({"amount": "The new amount is the same as the current amount."})
+            old = sub.amount
+            if sub.original_amount is None:
+                sub.original_amount = old  # keep the salesperson's first figure through later corrections
+            sub.amount, sub.amount_override_reason, sub.amount_overridden_by = amount, reason, request.user
+            sub.updated_by = request.user
+            sub.save()
+            audit(request.user, "Override amount", sub, f"Invoice {sub.number} amount changed from {old} to {amount}: {reason}",
+                  previous_amount=old, new_amount=amount)
+        return Response({"success": True, "data": self.get_serializer(sub).data})
+
     @action(detail=True, methods=["post"], url_path="mark-processed")
     def mark_processed(self, request, pk=None):
         if request.user.role != "ADMINISTRATOR":

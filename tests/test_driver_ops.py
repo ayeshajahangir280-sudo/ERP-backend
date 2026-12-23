@@ -76,3 +76,28 @@ class DriverOpsTests(TestCase):
         self.assertEqual(self.c2.get("/api/driver/supermarkets/").json()["results"], [])
         self.assertEqual(self.sale(self.c2, "CASH", "5", supermarket=sm).status_code, 400)
         self.assertEqual(self.sale(self.c1, "CASH", "5", supermarket=sm).status_code, 201)
+
+
+class DriverAndSalesRoleTests(TestCase):
+    """One person holding both the driver and the salesperson work."""
+
+    def setUp(self):
+        from apps.locations.models import Location
+        self.both = make_user("both@test.local", "BOTH-1", "DRIVER_SALES")
+        self.admin = make_user("adm@test.local", "ADM-2", "ADMINISTRATOR")
+        self.cb, self.ca = APIClient(), APIClient()
+        self.cb.force_authenticate(self.both)
+        self.ca.force_authenticate(self.admin)
+        self.branch = Location.objects.create(code="B9", name="Van", location_type="DELIVERY_VAN")
+
+    def test_gets_both_modules_and_is_scoped_as_a_driver(self):
+        self.assertEqual(set(self.both.allowed_modules), {"driver_panel", "sales_portal"})
+        self.assertEqual(self.cb.post("/api/driver/sales/", {"sale_date": "2026-12-22", "payment_type": "CASH", "amount": "10"}, format="json").status_code, 201)
+        self.assertEqual(self.cb.get("/api/suppliers/").status_code, 403)
+        self.assertIn(str(self.both.pk), [d["id"] for d in self.ca.get("/api/driver/sales/drivers/").json()["data"]])
+
+    def test_can_be_allocated_invoice_numbers_and_submit(self):
+        r = self.ca.post("/api/sales-portal/allocations/", {"salesperson": str(self.both.pk), "branch": str(self.branch.pk),
+                         "range_start": 100, "range_end": 105}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(self.cb.get("/api/sales-portal/submissions/summary/").json()["data"]["next_number"], 100)

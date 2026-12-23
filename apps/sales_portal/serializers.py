@@ -32,8 +32,8 @@ class AllocationSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError("The salesperson of an allocation cannot be changed.")
         else:
             sp = attrs.get("salesperson")
-            if not sp or sp.role != "SALES":
-                raise serializers.ValidationError({"salesperson": "Select a user with the Sales role."})
+            if not sp or sp.role not in ("SALES", "DRIVER_SALES"):
+                raise serializers.ValidationError({"salesperson": "Select a user with the Sales or Driver & Sales role."})
         clash = InvoiceAllocation.objects.filter(range_start__lte=end, range_end__gte=start)
         if inst:
             clash = clash.exclude(pk=inst.pk)
@@ -54,7 +54,7 @@ class SubmissionSerializer(serializers.ModelSerializer):
     class Meta:
         model = InvoiceSubmission
         fields = ("id", "number", "salesperson", "salesperson_name", "customer", "customer_name", "branch", "branch_name",
-                  "amount", "status", "has_file", "original_filename", "cancel_reason", "feedback", "resubmit_count",
+                  "amount", "original_amount", "amount_override_reason", "status", "has_file", "original_filename", "cancel_reason", "feedback", "resubmit_count",
                   "sales_invoice", "sales_invoice_number", "processed_without_invoice", "reviewed_at", "created_at")
         read_only_fields = fields
 

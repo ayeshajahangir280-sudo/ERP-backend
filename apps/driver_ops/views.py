@@ -12,10 +12,12 @@ from .models import DriverSale, Expense, Supermarket
 from .serializers import DriverSaleSerializer, ExpenseSerializer, SupermarketSerializer
 
 User = get_user_model()
+# A combined "Driver & Sales" user works as a driver here and as a salesperson in the sales portal.
+DRIVER_ROLES = ("DRIVER", "DRIVER_SALES")
 
 
 def is_driver(user):
-    return getattr(user, "role", "") == "DRIVER"
+    return getattr(user, "role", "") in DRIVER_ROLES
 
 
 class DriverScopedViewSet(AuditedModelViewSet):
@@ -43,7 +45,7 @@ class DriverScopedViewSet(AuditedModelViewSet):
         driver_id = self.request.data.get("driver")
         if not driver_id:
             raise ValidationError({"driver": "Select a driver."})
-        driver = User.objects.filter(pk=driver_id, role="DRIVER").first()
+        driver = User.objects.filter(pk=driver_id, role__in=DRIVER_ROLES).first()
         if not driver:
             raise ValidationError({"driver": "Select a valid driver."})
         return driver
@@ -94,7 +96,7 @@ class DriverSaleViewSet(DriverScopedViewSet):
     @action(detail=False, methods=["get"], url_path="drivers")
     def drivers(self, request):
         """Active drivers, for admin/manager pickers. A driver only gets themselves."""
-        qs = User.objects.filter(role="DRIVER", is_active=True).order_by("full_name")
+        qs = User.objects.filter(role__in=DRIVER_ROLES, is_active=True).order_by("full_name")
         if is_driver(request.user):
             qs = qs.filter(pk=request.user.pk)
         return Response({"success": True, "data": [{"id": str(u.pk), "name": u.full_name} for u in qs]})
@@ -167,7 +169,7 @@ class ExpenseViewSet(DriverScopedViewSet):
         driver_id = self.request.data.get("driver")
         if not driver_id:
             return None  # general business expense
-        driver = User.objects.filter(pk=driver_id, role="DRIVER").first()
+        driver = User.objects.filter(pk=driver_id, role__in=DRIVER_ROLES).first()
         if not driver:
             raise ValidationError({"driver": "Select a valid driver."})
         return driver

@@ -38,6 +38,10 @@ class InvoiceSubmission(AuditedModel):
     salesperson = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="invoice_submissions")
     customer = models.ForeignKey("master_data.Customer", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     amount = models.DecimalField(max_digits=18, decimal_places=2, null=True, blank=True)
+    # Set when an administrator corrects a wrong amount: the salesperson's figure is kept here.
+    original_amount = models.DecimalField(max_digits=18, decimal_places=2, null=True, blank=True)
+    amount_override_reason = models.TextField(blank=True)
+    amount_overridden_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     file = models.FileField(upload_to=submission_path, blank=True)
     original_filename = models.CharField(max_length=255, blank=True)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
