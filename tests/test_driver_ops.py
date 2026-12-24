@@ -31,8 +31,8 @@ class DriverOpsTests(TestCase):
     def test_petrol_is_subtracted_from_driver_cash(self):
         self.assertEqual(self.sale(self.c1, "CASH", "300").status_code, 201)
         self.assertEqual(self.sale(self.c1, "CASH", "200").status_code, 201)
-        self.assertEqual(self.sale(self.c1, "CARD", "100").status_code, 201)
-        self.assertEqual(self.sale(self.c1, "CREDIT", "50").status_code, 201)
+        self.assertEqual(self.sale(self.c1, "CARD", "100").status_code, 400)  # cash only
+        self.assertEqual(self.sale(self.c1, "CREDIT", "50").status_code, 400)
         r = self.c1.post("/api/expenses/", {"expense_date": "2026-12-22", "category": "PETROL", "amount": "80"}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         rows = self.c1.get("/api/driver/sales/daily-summary/").json()["data"]
@@ -41,8 +41,8 @@ class DriverOpsTests(TestCase):
         self.assertEqual(Decimal(row["cash_sales"]), Decimal("500"))
         self.assertEqual(Decimal(row["petrol"]), Decimal("80"))
         self.assertEqual(Decimal(row["net_cash"]), Decimal("420"))
-        self.assertEqual(Decimal(row["total_sales"]), Decimal("650"))
-        self.assertEqual(Decimal(row["average_invoice"]), Decimal("162.50"))
+        self.assertEqual(Decimal(row["total_sales"]), Decimal("500"))
+        self.assertEqual(Decimal(row["average_invoice"]), Decimal("250.00"))
 
     def test_drivers_are_isolated_and_admin_sees_all(self):
         self.sale(self.c1, "CASH", "10")

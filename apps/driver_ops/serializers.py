@@ -23,6 +23,12 @@ class DriverSaleSerializer(_DriverNameMixin):
                   "supermarket_name", "customer_name", "payment_type", "amount", "notes", "created_at")
         read_only_fields = ("id", "driver", "created_at")
 
+    def validate_payment_type(self, value):
+        # The driver panel only tracks cash. Older card/credit rows stay readable but can't be added.
+        if value != DriverSale.PaymentType.CASH and not (self.instance and self.instance.payment_type == value):
+            raise serializers.ValidationError("Only cash invoices are tracked in the driver panel.")
+        return value
+
     def validate_amount(self, value):
         if value <= 0:
             raise serializers.ValidationError("Amount must be greater than zero.")
