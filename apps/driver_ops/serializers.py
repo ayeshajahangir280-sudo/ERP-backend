@@ -9,8 +9,8 @@ class _DriverNameMixin(serializers.ModelSerializer):
 class SupermarketSerializer(_DriverNameMixin):
     class Meta:
         model = Supermarket
-        fields = ("id", "driver", "driver_name", "name", "purchaser_name", "purchaser_phone",
-                  "closing_deal", "closing_rate", "notes", "created_at")
+        fields = ("id", "driver", "driver_name", "name", "contact_person", "purchaser_name",
+                  "purchaser_phone", "visit_date", "notes", "created_at")
         read_only_fields = ("id", "driver", "created_at")
 
 
