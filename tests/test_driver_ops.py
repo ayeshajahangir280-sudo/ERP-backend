@@ -68,11 +68,10 @@ class DriverOpsTests(TestCase):
 
     def test_supermarket_search_and_ownership(self):
         r = self.c1.post("/api/driver/supermarkets/", {"name": "Lulu Hyper", "purchaser_name": "Ali", "purchaser_phone": "050",
-                                                       "contact_person": "Sara", "visit_date": "2026-12-22", "notes": "n"}, format="json")
+                                                       "visit_date": "2026-12-22", "notes": "n"}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         sm = r.json()["id"]
         self.assertEqual(len(self.c1.get("/api/driver/supermarkets/?search=lulu").json()["results"]), 1)
-        self.assertEqual(len(self.c1.get("/api/driver/supermarkets/?search=sara").json()["results"]), 1)
         self.assertEqual(len(self.c1.get("/api/driver/supermarkets/?search=zzz").json()["results"]), 0)
         self.assertEqual(self.c2.get("/api/driver/supermarkets/").json()["results"], [])
         self.assertEqual(self.sale(self.c2, "CASH", "5", supermarket=sm).status_code, 400)

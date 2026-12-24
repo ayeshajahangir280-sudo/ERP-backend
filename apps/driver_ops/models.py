@@ -7,7 +7,6 @@ class Supermarket(AuditedModel):
     """A supermarket / account covered by a driver, with the purchaser's details."""
     driver = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="supermarkets")
     name = models.CharField(max_length=160)
-    contact_person = models.CharField(max_length=120, blank=True)  # our salesperson / contact for this account
     purchaser_name = models.CharField(max_length=120, blank=True)
     purchaser_phone = models.CharField(max_length=40, blank=True)
     visit_date = models.DateField(null=True, blank=True)

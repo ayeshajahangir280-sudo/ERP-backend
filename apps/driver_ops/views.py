@@ -57,14 +57,14 @@ class DriverScopedViewSet(AuditedModelViewSet):
 class SupermarketViewSet(DriverScopedViewSet):
     model = Supermarket
     serializer_class = SupermarketSerializer
-    search_fields = ["name", "contact_person", "purchaser_name", "purchaser_phone"]
+    search_fields = ["name", "purchaser_name", "purchaser_phone"]
 
     def get_queryset(self):
         qs = super().get_queryset()
         term = (self.request.query_params.get("search") or "").strip()
         if term:
             from django.db.models import Q
-            qs = qs.filter(Q(name__icontains=term) | Q(contact_person__icontains=term) | Q(purchaser_name__icontains=term) | Q(purchaser_phone__icontains=term))
+            qs = qs.filter(Q(name__icontains=term) | Q(purchaser_name__icontains=term) | Q(purchaser_phone__icontains=term))
         return qs
 
 
