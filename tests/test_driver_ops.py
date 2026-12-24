@@ -44,6 +44,13 @@ class DriverOpsTests(TestCase):
         self.assertEqual(Decimal(row["total_sales"]), Decimal("500"))
         self.assertEqual(Decimal(row["average_invoice"]), Decimal("250.00"))
 
+    def test_cash_in_from_any_source_counts_toward_cash(self):
+        self.assertEqual(self.sale(self.c1, "CASH", "100", source="OLD_INVOICE").status_code, 201)
+        self.assertEqual(self.sale(self.c1, "CASH", "50", source="SHOP_CASH").status_code, 201)
+        self.assertEqual(self.sale(self.c1, "CASH", "10", source="BOGUS").status_code, 400)
+        row = self.c1.get("/api/driver/sales/daily-summary/").json()["data"][0]
+        self.assertEqual(Decimal(row["net_cash"]), Decimal("150"))
+
     def test_drivers_are_isolated_and_admin_sees_all(self):
         self.sale(self.c1, "CASH", "10")
         self.sale(self.c2, "CASH", "20")

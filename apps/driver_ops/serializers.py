@@ -19,7 +19,7 @@ class DriverSaleSerializer(_DriverNameMixin):
 
     class Meta:
         model = DriverSale
-        fields = ("id", "driver", "driver_name", "sale_date", "invoice_number", "supermarket",
+        fields = ("id", "driver", "driver_name", "source", "sale_date", "invoice_number", "supermarket",
                   "supermarket_name", "customer_name", "payment_type", "amount", "notes", "created_at")
         read_only_fields = ("id", "driver", "created_at")
 

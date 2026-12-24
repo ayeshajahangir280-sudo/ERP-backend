@@ -23,7 +23,14 @@ class DriverSale(AuditedModel):
         CARD = "CARD", "Card"
         CREDIT = "CREDIT", "Credit"
 
+    class Source(models.TextChoices):
+        SALE = "SALE", "Today's sale"
+        OLD_INVOICE = "OLD_INVOICE", "Payment against an old invoice"
+        SHOP_CASH = "SHOP_CASH", "Cash given from the shop / office"
+        OTHER = "OTHER", "Other"
+
     driver = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="driver_sales")
+    source = models.CharField(max_length=20, choices=Source.choices, default=Source.SALE)
     sale_date = models.DateField()
     invoice_number = models.CharField(max_length=60, blank=True)
     supermarket = models.ForeignKey(Supermarket, null=True, blank=True, on_delete=models.SET_NULL, related_name="sales")
