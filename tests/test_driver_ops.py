@@ -1,6 +1,9 @@
 from decimal import Decimal
 
-from django.test import TestCase
+import tempfile
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
@@ -14,6 +17,11 @@ def make_user(email, code, role):
     )
 
 
+def doc(name="slip.pdf", data=b"%PDF-1.4 test"):
+    return SimpleUploadedFile(name, data, content_type="application/pdf")
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
 class DriverOpsTests(TestCase):
     def setUp(self):
         self.d1 = make_user("d1@test.local", "DRV-1", "DRIVER")
@@ -33,7 +41,7 @@ class DriverOpsTests(TestCase):
         self.assertEqual(self.sale(self.c1, "CASH", "200").status_code, 201)
         self.assertEqual(self.sale(self.c1, "CARD", "100").status_code, 400)  # cash only
         self.assertEqual(self.sale(self.c1, "CREDIT", "50").status_code, 400)
-        r = self.c1.post("/api/expenses/", {"expense_date": "2026-12-22", "category": "PETROL", "amount": "80"}, format="json")
+        r = self.c1.post("/api/expenses/", {"expense_date": "2026-12-22", "category": "PETROL", "amount": "80", "document": doc()}, format="multipart")
         self.assertEqual(r.status_code, 201, r.content)
         rows = self.c1.get("/api/driver/sales/daily-summary/").json()["data"]
         self.assertEqual(len(rows), 1)
@@ -108,3 +116,83 @@ class DriverAndSalesRoleTests(TestCase):
                          "range_start": 100, "range_end": 105}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         self.assertEqual(self.cb.get("/api/sales-portal/submissions/summary/").json()["data"]["next_number"], 100)
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+class ExpenseDocumentAndCashTests(TestCase):
+    def setUp(self):
+        self.d1 = make_user("e1@test.local", "DRV-E1", "DRIVER")
+        self.d2 = make_user("e2@test.local", "DRV-E2", "DRIVER")
+        self.admin = make_user("eadm@test.local", "ADM-E", "ADMINISTRATOR")
+        self.c1, self.c2, self.ca = APIClient(), APIClient(), APIClient()
+        self.c1.force_authenticate(self.d1)
+        self.c2.force_authenticate(self.d2)
+        self.ca.force_authenticate(self.admin)
+
+    def cash_in(self, client, amount, day="2026-12-22", **extra):
+        return client.post("/api/driver/sales/", {"sale_date": day, "payment_type": "CASH", "amount": amount, **extra}, format="json")
+
+    def expense(self, client, amount, day="2026-12-22", document=True, **extra):
+        body = {"expense_date": day, "category": "PETROL", "amount": amount, **extra}
+        if document:
+            body["document"] = doc()
+        return client.post("/api/expenses/", body, format="multipart")
+
+    def test_driver_expense_needs_a_document(self):
+        self.cash_in(self.c1, "100")
+        r = self.expense(self.c1, "10", document=False)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("document", r.json().get("errors", r.json()) if isinstance(r.json(), dict) else {})
+        self.assertEqual(self.expense(self.c1, "10").status_code, 201)
+
+    def test_document_type_and_content_are_checked(self):
+        self.cash_in(self.c1, "100")
+        bad_ext = self.c1.post("/api/expenses/", {"expense_date": "2026-12-22", "category": "PETROL", "amount": "5",
+                               "document": SimpleUploadedFile("x.exe", b"MZ")}, format="multipart")
+        fake_pdf = self.c1.post("/api/expenses/", {"expense_date": "2026-12-22", "category": "PETROL", "amount": "5",
+                                "document": SimpleUploadedFile("x.pdf", b"not a pdf")}, format="multipart")
+        self.assertEqual(bad_ext.status_code, 400)
+        self.assertEqual(fake_pdf.status_code, 400)
+
+    def test_cash_can_never_go_negative(self):
+        self.cash_in(self.c1, "100")
+        self.assertEqual(self.expense(self.c1, "100.01").status_code, 400)  # more than held
+        self.assertEqual(self.expense(self.c1, "60").status_code, 201)
+        self.assertEqual(self.expense(self.c1, "40.01").status_code, 400)
+        self.assertEqual(self.expense(self.c1, "40").status_code, 201)       # exactly zero is fine
+        self.assertEqual(self.expense(self.c1, "1").status_code, 400)
+        # cash dated later can't fund an earlier expense
+        self.cash_in(self.c1, "500", day="2026-12-30")
+        self.assertEqual(self.expense(self.c1, "1", day="2026-12-23").status_code, 400)
+
+    def test_cannot_remove_or_shrink_cash_that_was_spent(self):
+        sale_id = self.cash_in(self.c1, "100").json()["id"]
+        self.assertEqual(self.expense(self.c1, "70").status_code, 201)
+        self.assertEqual(self.c1.delete(f"/api/driver/sales/{sale_id}/").status_code, 400)
+        self.assertEqual(self.c1.patch(f"/api/driver/sales/{sale_id}/", {"amount": "50"}, format="json").status_code, 400)
+        self.assertEqual(self.c1.patch(f"/api/driver/sales/{sale_id}/", {"amount": "80"}, format="json").status_code, 200)
+
+    def test_editing_an_expense_is_checked_too(self):
+        self.cash_in(self.c1, "100")
+        eid = self.expense(self.c1, "50").json()["id"]
+        self.assertEqual(self.c1.patch(f"/api/expenses/{eid}/", {"amount": "120"}, format="json").status_code, 400)
+        self.assertEqual(self.c1.patch(f"/api/expenses/{eid}/", {"amount": "90"}, format="json").status_code, 200)
+
+    def test_drivers_cash_is_separate_and_admin_on_behalf_rules_apply(self):
+        self.cash_in(self.c1, "100")
+        self.assertEqual(self.expense(self.c2, "10").status_code, 400)  # d2 holds nothing: no borrowing from d1
+        self.assertEqual(self.expense(self.ca, "10", driver=str(self.d2.pk)).status_code, 400)  # still no cash
+        self.assertEqual(self.expense(self.ca, "10", driver=str(self.d1.pk), document=False).status_code, 400)  # proof needed
+        self.assertEqual(self.expense(self.ca, "10", driver=str(self.d1.pk)).status_code, 201)
+
+    def test_general_business_expense_needs_no_document_or_cash(self):
+        r = self.ca.post("/api/expenses/", {"expense_date": "2026-12-22", "category": "RENT", "amount": "1000"}, format="multipart")
+        self.assertEqual(r.status_code, 201, r.content)
+
+    def test_document_download_is_scoped(self):
+        self.cash_in(self.c1, "100")
+        eid = self.expense(self.c1, "10").json()["id"]
+        self.assertEqual(self.c1.get(f"/api/expenses/{eid}/document/").status_code, 200)
+        self.assertEqual(self.ca.get(f"/api/expenses/{eid}/document/").status_code, 200)
+        self.assertEqual(self.c2.get(f"/api/expenses/{eid}/document/").status_code, 404)
+        self.assertTrue(self.c1.get(f"/api/expenses/{eid}/").json()["has_document"])

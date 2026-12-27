@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from .cash import validate_document
 from .models import DriverSale, Expense, Supermarket
 
 
@@ -36,11 +37,21 @@ class DriverSaleSerializer(_DriverNameMixin):
 
 
 class ExpenseSerializer(_DriverNameMixin):
+    has_document = serializers.SerializerMethodField()
+    document = serializers.FileField(write_only=True, required=False, allow_empty_file=False)
+
     class Meta:
         model = Expense
         fields = ("id", "expense_date", "category", "amount", "description", "driver", "driver_name",
-                  "notes", "created_at")
-        read_only_fields = ("id", "created_at")
+                  "notes", "document", "has_document", "document_name", "created_at")
+        read_only_fields = ("id", "created_at", "document_name")
+
+    def get_has_document(self, obj):
+        return bool(obj.document)
+
+    def validate_document(self, value):
+        validate_document(value)
+        return value
 
     def validate_amount(self, value):
         if value <= 0:

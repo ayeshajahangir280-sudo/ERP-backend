@@ -3,6 +3,11 @@ from django.db import models
 from common.models import AuditedModel
 
 
+def expense_document_path(instance, filename):
+    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "bin"
+    return f"expense_documents/{instance.expense_date:%Y/%m}/{instance.pk}.{ext}"
+
+
 class Supermarket(AuditedModel):
     """A supermarket / account covered by a driver, with the purchaser's details."""
     driver = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="supermarkets")
@@ -59,6 +64,10 @@ class Expense(AuditedModel):
     amount = models.DecimalField(max_digits=18, decimal_places=2)
     description = models.CharField(max_length=240, blank=True)
     driver = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="driver_expenses")
+    # Receipt / bill / petrol slip. Mandatory for every driver expense (enforced in the API, not the column,
+    # so older rows and general business expenses can stay without one).
+    document = models.FileField(upload_to=expense_document_path, blank=True)
+    document_name = models.CharField(max_length=255, blank=True)
     notes = models.TextField(blank=True)
 
     class Meta:

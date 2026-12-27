@@ -106,6 +106,8 @@ class ClearBusinessDataView(APIView):
         # Uploaded invoice files live on disk, outside the database: remove them with their rows.
         for submission in InvoiceSubmission.objects.exclude(file=""):
             submission.file.delete(save=False)
+        for expense in Expense.objects.exclude(document=""):
+            expense.document.delete(save=False)
         # Driver / sales-portal rows reference customers, locations and sales invoices, so go first.
         for model in (InvoiceSubmission,InvoiceAllocation,DriverSale,Supermarket,Expense):
             delete_model(model,counts)
